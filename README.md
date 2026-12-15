@@ -520,7 +520,7 @@ Each spec has two parts: **public data (no token needed)**, with read-only calls
 | API-ISS-09 | `POST …/issues` | Invalid token → 401 | Negative, security | write tests |
 | API-ISS-10 | `GET …/issues` | All pages contain every created issue | Positive | write tests |
 | API-ISS-11 | `PATCH …/issues/{n}` | Update title, body, state, state_reason | Positive | write tests |
-| API-ISS-12 | `PATCH …/issues/{n}` | Invalid state → 422 | Negative | write tests |
+| API-ISS-12 | `PATCH …/issues/{n}` | Invalid state → 422 or ignored; the issue stays open | Negative | write tests |
 | API-ISS-13 | `PATCH …/issues/{n}` | Unknown issue → 404 | Negative | write tests |
 | API-ISS-14 | `POST …/issues/{n}/comments` | Add comment → 201 | Positive | write tests |
 | API-ISS-15 | `POST …/issues/{n}/comments` | Missing body → 422 | Negative | write tests |
@@ -849,17 +849,17 @@ Token usage of Claude Code (the AI assistant used to build this project) is trac
 
 <!-- AI-TOKEN-USAGE:START -->
 
-_Updated automatically after every Claude Code response · last update: 2026-12-15 05:24 UTC_
+_Updated automatically after every Claude Code response · last update: 2026-12-15 07:35 UTC_
 
 | Total tokens | Output tokens | Model requests | Sessions |
 |---:|---:|---:|---:|
-| **64,831,965** | 595,332 | 317 | 1 |
+| **65,738,472** | 600,093 | 327 | 1 |
 
 <details><summary>Per-session breakdown</summary>
 
 | # | Date | Session | Model | Requests | Input | Cache write | Cache read | Output | Total |
 |---:|---|---|---|---:|---:|---:|---:|---:|---:|
-| 1 | 2026-12-15 | `6477c0de` | claude-opus-5-5 | 317 | 670 | 1,202,987 | 63,032,976 | 595,332 | **64,831,965** |
+| 1 | 2026-12-15 | `6477c0de` | claude-opus-5-5 | 327 | 694 | 1,284,357 | 63,853,328 | 600,093 | **65,738,472** |
 
 </details>
 

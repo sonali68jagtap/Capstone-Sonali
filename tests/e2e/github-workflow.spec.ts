@@ -309,8 +309,12 @@ test.describe(`${WF} GitHub delivery workflow`, () => {
       await expect(issuesPage.renderedText(data.issue.body)).toBeVisible();
       await issuesPage.expectOpenBadge(issueData.uiStateLabels.closed);
 
-      await issuesPage.gotoList(repository.full_name, 'is:issue state:open');
-      await expect(issuesPage.issueLink(issue.title)).toBeVisible();
+      // The detail page is available before the issue search index catches up.
+      // Re-fetch the list within a bounded window; waiting on a static empty DOM cannot help.
+      await expect(async () => {
+        await issuesPage.gotoList(repository.full_name, 'is:issue state:open');
+        await expect(issuesPage.issueLink(issue.title)).toBeVisible({ timeout: 1000 });
+      }).toPass({ timeout: 60_000, intervals: [5000, 10000] });
     });
 
     await step('S13', 'FR-ISS-03', 'Close the issue', async () => {

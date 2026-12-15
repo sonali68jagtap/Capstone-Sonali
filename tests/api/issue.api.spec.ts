@@ -119,11 +119,13 @@ test.describe('Issues API – test repository', () => {
       created.push(assertStatus(await issuesService.create(owner, testRepository.name, buildIssue({ body: `API-ISS-10 #${i}` })), 201).body.number);
     }
 
-    const { items, pages } = await issuesService.listAll(owner, testRepository.name, { state: 'all', perPage: 2 });
+    await expect(async () => {
+      const { items, pages } = await issuesService.listAll(owner, testRepository.name, { state: 'all', perPage: 2 });
 
-    expect(pages).toBeGreaterThanOrEqual(2);
-    expect(items.map((i) => i.number)).toEqual(expect.arrayContaining(created));
-    expect(new Set(items.map((i) => i.id)).size).toBe(items.length);
+      expect(pages).toBeGreaterThanOrEqual(2);
+      expect(items.map((i) => i.number)).toEqual(expect.arrayContaining(created));
+      expect(new Set(items.map((i) => i.id)).size).toBe(items.length);
+    }).toPass({ timeout: 60_000, intervals: [3000, 5000, 10000] });
   });
 
   // ---------------------------------------------------------------- PATCH
@@ -143,12 +145,22 @@ test.describe('Issues API – test repository', () => {
     expect(updated.body.state_reason).toBe('not_planned');
   });
 
-  test('API-ISS-12: PATCH with an invalid state returns 422', { tag: '@negative' }, async ({ api, issuesService, testRepository }) => {
-    const issue = assertStatus(await issuesService.create(testRepository.owner.login, testRepository.name, buildIssue()), 201).body;
+  // The docs allow only `open` or `closed` but do not promise a 422 for other values.
+  // In CI (Dec 2026) GitHub answered 200, so the test accepts either answer and
+  // checks the part that matters: the invalid value is never stored.
+  test('API-ISS-12: PATCH with an invalid state is rejected or ignored, never applied', { tag: '@negative' }, async ({
+    api,
+    issuesService,
+    testRepository,
+  }) => {
+    const owner = testRepository.owner.login;
+    const issue = assertStatus(await issuesService.create(owner, testRepository.name, buildIssue()), 201).body;
 
     const result = await api.patch(`repos/${testRepository.full_name}/issues/${issue.number}`, { data: { state: 'archived' } });
 
-    expect(result).toBeGitHubError(422);
+    expect([200, 422]).toContain(result.status);
+    const after = assertStatus(await issuesService.get(owner, testRepository.name, issue.number), 200).body;
+    expect(after.state).toBe('open');
   });
 
   test('API-ISS-13: PATCH returns 404 for an issue that does not exist', { tag: '@negative' }, async ({

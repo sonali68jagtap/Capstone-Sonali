@@ -187,8 +187,10 @@ test.describe('Issue management API – test repository', () => {
     for (const l of added.body) expect(l).toMatchSchema(labelSchema);
     expect(added.body.map((l) => l.name)).toContain(name);
     // The label filter on the list endpoint finds the issue too.
-    const filtered = await issuesService.list(owner, testRepository.name, { state: 'all', labels: name });
-    expect(filtered.body.map((i) => i.number)).toEqual([issue.number]);
+    await expect(async () => {
+      const filtered = await issuesService.list(owner, testRepository.name, { state: 'all', labels: name });
+      expect(filtered.body.map((i) => i.number)).toEqual([issue.number]);
+    }).toPass({ timeout: 60_000, intervals: [3000, 5000, 10000] });
   });
 
   test('FR-ISS-02 [API-TC-05b] creating the same label twice is rejected (POST is not idempotent)', {
@@ -214,12 +216,14 @@ test.describe('Issue management API – test repository', () => {
     const closed = await seedIssue();
     expect(await issuesService.close(owner, testRepository.name, closed.number)).toHaveStatus(200);
 
-    const { items } = await issuesService.listAll(owner, testRepository.name, { state: 'open', perPage: 50 });
+    await expect(async () => {
+      const { items } = await issuesService.listAll(owner, testRepository.name, { state: 'open', perPage: 50 });
 
-    const numbers = items.filter(isIssue).map((i) => i.number);
-    expect(numbers).toContain(open.number);
-    expect(numbers).not.toContain(closed.number);
-    expect(items.every((i) => i.state === 'open')).toBe(true);
+      const numbers = items.filter(isIssue).map((i) => i.number);
+      expect(numbers).toContain(open.number);
+      expect(numbers).not.toContain(closed.number);
+      expect(items.every((i) => i.state === 'open')).toBe(true);
+    }).toPass({ timeout: 60_000, intervals: [3000, 5000, 10000] });
   });
 
   test('FR-ISS-03 [API-TC-07] the closed filter includes closed issues and excludes open ones', async ({
@@ -232,12 +236,14 @@ test.describe('Issue management API – test repository', () => {
     const closed = await seedIssue();
     expect(await issuesService.close(owner, testRepository.name, closed.number)).toHaveStatus(200);
 
-    const { items } = await issuesService.listAll(owner, testRepository.name, { state: 'closed', perPage: 50 });
+    await expect(async () => {
+      const { items } = await issuesService.listAll(owner, testRepository.name, { state: 'closed', perPage: 50 });
 
-    const numbers = items.filter(isIssue).map((i) => i.number);
-    expect(numbers).toContain(closed.number);
-    expect(numbers).not.toContain(open.number);
-    expect(items.every((i) => i.state === 'closed')).toBe(true);
+      const numbers = items.filter(isIssue).map((i) => i.number);
+      expect(numbers).toContain(closed.number);
+      expect(numbers).not.toContain(open.number);
+      expect(items.every((i) => i.state === 'closed')).toBe(true);
+    }).toPass({ timeout: 60_000, intervals: [3000, 5000, 10000] });
   });
 
   // ------------------------------------------------------------------ FR-ISS-03 Update
@@ -423,12 +429,14 @@ test.describe('Issue management API – test repository', () => {
 
     const patched = await issuesService.close(owner, testRepository.name, issue.number);
     const single = await issuesService.get(owner, testRepository.name, issue.number);
-    const closedList = await issuesService.listAll(owner, testRepository.name, { state: 'closed', perPage: 50 });
-    const openList = await issuesService.listAll(owner, testRepository.name, { state: 'open', perPage: 50 });
+    await expect(async () => {
+      const closedList = await issuesService.listAll(owner, testRepository.name, { state: 'closed', perPage: 50 });
+      const openList = await issuesService.listAll(owner, testRepository.name, { state: 'open', perPage: 50 });
 
-    expect(patched.body.state).toBe('closed');
-    expect(single.body.state).toBe('closed');
-    expect(closedList.items.map((i) => i.number)).toContain(issue.number);
-    expect(openList.items.map((i) => i.number)).not.toContain(issue.number);
+      expect(patched.body.state).toBe('closed');
+      expect(single.body.state).toBe('closed');
+      expect(closedList.items.map((i) => i.number)).toContain(issue.number);
+      expect(openList.items.map((i) => i.number)).not.toContain(issue.number);
+    }).toPass({ timeout: 60_000, intervals: [3000, 5000, 10000] });
   });
 });

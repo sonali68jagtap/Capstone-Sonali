@@ -24,9 +24,9 @@ export default defineConfig({
   outputDir: 'test-results',
   fullyParallel: true, // tests inside a file also run in parallel
   forbidOnly: env.isCI, // fail CI if someone left `test.only` in the code
-  retries: env.retries, // traces are captured on the first retry
-  workers: env.isCI ? 2 : undefined, // undefined = half of the CPU cores locally
-  timeout: 60_000,
+  retries: env.enableWriteTests ? 0 : env.retries, // traces are captured on the first retry
+  workers: env.enableWriteTests ? 1 : env.isCI ? 2 : undefined, // undefined = half of the CPU cores locally
+  timeout: env.enableWriteTests ? 120_000 : 60_000,
   expect: { timeout: 10_000 },
   reportSlowTests: { max: 10, threshold: 60_000 },
 

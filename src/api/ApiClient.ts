@@ -1,5 +1,6 @@
 import type { APIRequestContext, APIResponse } from '@playwright/test';
 import { ApiError } from './ApiError';
+import { env } from '@src/config/env';
 import { createLogger } from '@src/utils/logger';
 
 export type HttpMethod = 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE';
@@ -40,6 +41,17 @@ const MAX_ATTEMPTS = 3;
 /** Wait for a rate-limit reset only if it is this close; otherwise fail fast. */
 const MAX_RATE_LIMIT_WAIT_MS = 65_000;
 const log = createLogger('ApiClient');
+// Shared by author and reviewer clients in a worker. Write suites use one worker.
+let lastWrite = 0;
+let writeQueue: Promise<void> = Promise.resolve();
+async function paceWrite(): Promise<void> {
+  const turn = writeQueue.then(async () => {
+    await sleep(Math.max(0, 1100 - (Date.now() - lastWrite)));
+    lastWrite = Date.now();
+  });
+  writeQueue = turn;
+  await turn;
+}
 
 /**
  * Thin wrapper over Playwright's APIRequestContext.
@@ -91,6 +103,7 @@ export class ApiClient {
     let durationMs = 0;
 
     for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
+      if (env.enableWriteTests && method !== 'GET') await paceWrite();
       const started = Date.now();
       try {
         response = await this.request.fetch(url, {

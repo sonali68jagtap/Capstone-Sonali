@@ -139,11 +139,16 @@ jobs:
 
   ui-tests:
     name: UI tests (${{ matrix.browser }})
-    needs: [validate, preflight]
+    # Runs after the API job (pass or fail): write tests from parallel jobs share one token
+    # and trip GitHub's secondary rate limit for content creation (HTTP 403).
+    needs: [validate, preflight, api-tests]
+    if: ${{ !cancelled() && needs.validate.result == 'success' && needs.preflight.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
       fail-fast: false
+      # One browser at a time when write tests run, for the same reason.
+      max-parallel: ${{ fromJSON(needs.preflight.outputs.write_tests == 'true' && '1' || '3') }}
       matrix:
         browser: ${{ fromJSON(inputs.browsers == 'all' && '["chromium","firefox","webkit"]' || '["chromium"]') }}
     env:
@@ -201,10 +206,11 @@ jobs:
 
   e2e-tests:
     name: End-to-end workflow (WF-E2E-01)
-    needs: [validate, preflight]
+    # Runs last, after the other test jobs, so their writes do not overlap (secondary rate limit).
+    needs: [validate, preflight, api-tests, ui-tests]
     # Destructive (creates and deletes a repository): manual runs only, and only when
     # write tests are allowed and a separate reviewer account is configured.
-    if: ${{ github.event_name == 'workflow_dispatch' && inputs.run_e2e && needs.preflight.outputs.reviewer == 'true' }}
+    if: ${{ !cancelled() && needs.validate.result == 'success' && needs.preflight.result == 'success' && github.event_name == 'workflow_dispatch' && inputs.run_e2e && needs.preflight.outputs.reviewer == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 25
     env:
