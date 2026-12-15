@@ -94,7 +94,7 @@ jobs:
     name: API tests
     needs: [validate, preflight]
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 80
     env:
       BLOB_REPORT_NAME: api
       ENABLE_WRITE_TESTS: ${{ needs.preflight.outputs.write_tests }}
@@ -111,7 +111,8 @@ jobs:
           cache: npm
       - run: npm ci
       - name: Run API tests
-        timeout-minutes: 15
+        # Long only for write runs: writes are spaced 8 s apart (GitHub's hourly limit).
+        timeout-minutes: 75
         run: npm run "$API_SCRIPT"
         env:
           GH_TOKEN: ${{ needs.preflight.outputs.api_token == 'true' && secrets.TEST_GH_TOKEN || '' }}
@@ -144,7 +145,7 @@ jobs:
     needs: [validate, preflight, api-tests]
     if: ${{ !cancelled() && needs.validate.result == 'success' && needs.preflight.result == 'success' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 50
     strategy:
       fail-fast: false
       # One browser at a time when write tests run, for the same reason.
@@ -169,7 +170,7 @@ jobs:
         timeout-minutes: 10
         run: npx playwright install --with-deps chromium "$BROWSER"
       - name: Run UI tests
-        timeout-minutes: 25
+        timeout-minutes: 45
         run: npx playwright test --project="$BROWSER"
         env:
           GH_TOKEN: ${{ needs.preflight.outputs.api_token == 'true' && secrets.TEST_GH_TOKEN || '' }}
@@ -212,7 +213,7 @@ jobs:
     # write tests are allowed and a separate reviewer account is configured.
     if: ${{ !cancelled() && needs.validate.result == 'success' && needs.preflight.result == 'success' && github.event_name == 'workflow_dispatch' && inputs.run_e2e && needs.preflight.outputs.reviewer == 'true' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 40
     env:
       BLOB_REPORT_NAME: e2e
       ENABLE_WRITE_TESTS: ${{ needs.preflight.outputs.write_tests }}
@@ -229,7 +230,7 @@ jobs:
         timeout-minutes: 10
         run: npx playwright install --with-deps chromium
       - name: Run end-to-end workflow
-        timeout-minutes: 20
+        timeout-minutes: 35
         run: npm run test:e2e
         env:
           GH_TOKEN: ${{ secrets.TEST_GH_TOKEN }}

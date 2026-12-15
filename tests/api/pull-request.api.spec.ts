@@ -195,7 +195,7 @@ test.describe('Pull Request API – test repository', () => {
     expect(await contentsService.getFile(testRepository.owner.login, testRepository.name, branch.filePath)).toHaveStatus(200);
   });
 
-  test('API-PR-14: PUT merge of an already merged pull request returns 405', { tag: '@negative' }, async ({
+  test('API-PR-14: PUT merge of an already merged pull request does not merge again', { tag: '@negative' }, async ({
     pullService,
     seedBranch,
     testRepository,
@@ -203,12 +203,18 @@ test.describe('Pull Request API – test repository', () => {
     const branch = await seedBranch('pr-remerge');
     const pr = await openPullRequest(pullService, testRepository, branch.name, 'API-PR-14');
     await expectMergeState(pullService, testRepository, pr.number, 'clean');
-    expect(await pullService.merge(testRepository.owner.login, testRepository.name, pr.number)).toHaveStatus(200);
+    const first = await pullService.merge(testRepository.owner.login, testRepository.name, pr.number);
+    expect(first).toHaveStatus(200);
 
-    // Not idempotent: a second merge is rejected.
+    // The docs list 405 when a merge cannot be performed, but in CI (Dec 2026) GitHub
+    // answered 200 for an already merged pull request. Either way, no second merge
+    // commit may be created: the reported commit stays the first merge commit.
     const again = await pullService.merge(testRepository.owner.login, testRepository.name, pr.number);
 
-    expect(again).toBeGitHubError(405);
+    expect([200, 405]).toContain(again.status);
+    expect(again.status === 405 || again.body.sha === first.body.sha).toBe(true);
+    const after = await pullService.get(testRepository.owner.login, testRepository.name, pr.number);
+    expect(after.body).toMatchObject({ merged: true, merge_commit_sha: first.body.sha });
   });
 
   test('API-PR-15: PUT merge with an outdated head sha returns 409', { tag: '@negative' }, async ({

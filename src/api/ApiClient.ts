@@ -42,11 +42,12 @@ const MAX_ATTEMPTS = 3;
 const MAX_RATE_LIMIT_WAIT_MS = 65_000;
 const log = createLogger('ApiClient');
 // Shared by author and reviewer clients in a worker. Write suites use one worker.
+// The gap (env.writeIntervalMs) keeps runs under GitHub's hourly content-creation limit.
 let lastWrite = 0;
 let writeQueue: Promise<void> = Promise.resolve();
 async function paceWrite(): Promise<void> {
   const turn = writeQueue.then(async () => {
-    await sleep(Math.max(0, 1100 - (Date.now() - lastWrite)));
+    await sleep(Math.max(0, env.writeIntervalMs - (Date.now() - lastWrite)));
     lastWrite = Date.now();
   });
   writeQueue = turn;

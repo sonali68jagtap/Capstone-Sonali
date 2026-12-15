@@ -26,7 +26,7 @@ export default defineConfig({
   forbidOnly: env.isCI, // fail CI if someone left `test.only` in the code
   retries: env.enableWriteTests ? 0 : env.retries, // traces are captured on the first retry
   workers: env.enableWriteTests ? 1 : env.isCI ? 2 : undefined, // undefined = half of the CPU cores locally
-  timeout: env.enableWriteTests ? 120_000 : 60_000,
+  timeout: env.enableWriteTests ? 300_000 : 60_000, // writes are spaced (WRITE_INTERVAL_MS)
   expect: { timeout: 10_000 },
   reportSlowTests: { max: 10, threshold: 60_000 },
 

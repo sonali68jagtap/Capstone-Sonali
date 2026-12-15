@@ -47,6 +47,12 @@ export const env = Object.freeze({
   /** Token of a second test account that reviews pull requests (an author cannot approve their own PR). */
   reviewerToken: read('GH_REVIEWER_TOKEN'),
   enableWriteTests: readBool('ENABLE_WRITE_TESTS'),
+  /**
+   * Minimum gap between two POST/PATCH/PUT/DELETE requests while write tests run.
+   * GitHub allows about 500 content-creating requests per hour (secondary rate limit);
+   * 8000 ms keeps a run under 450 per hour, also when runs follow each other.
+   */
+  writeIntervalMs: readInt('WRITE_INTERVAL_MS', 8000),
   testRepoPrefix: read('TEST_REPO_PREFIX', 'pw-autotest'),
 
   username: read('GH_USERNAME'),

@@ -105,6 +105,7 @@ All settings come from environment variables. Locally they are read from `.env`;
 | `GH_MFA_REQUIRED` | No (default `false`) | `true` if the UI account has 2FA. Logged-in UI tests then run only when `GH_TOTP_SECRET` is set; otherwise they are skipped instead of failing at the 2FA prompt. |
 | `CHROMIUM_CHANNEL` | No | `chrome` runs the Chromium project on your installed Google Chrome |
 | `RECORD_VIDEO` | No (default `true`) | Record video of failed UI tests. Set `false` on macOS 12 (no compatible ffmpeg). |
+| `WRITE_INTERVAL_MS` | No (default `8000`) | Minimum gap between write requests (POST/PATCH/PUT/DELETE) while write tests run. GitHub allows about 500 content-creating requests per hour and otherwise blocks the account with HTTP 403 *secondary rate limit*; 8 s keeps a run under 450 per hour. Write runs also use one worker and no retries. |
 | `RETRIES` | No (default `1` locally, `2` in CI) | Retries per failed test. Traces are recorded on the first retry, so keep it at least `1`. |
 | `LOG_LEVEL` | No (default `info`) | `debug`, `info`, `warn` or `error` |
 
@@ -538,7 +539,7 @@ Each spec has two parts: **public data (no token needed)**, with read-only calls
 | API-PR-11 | `GET …/pulls/{n}` | Details: 1 commit, 1 changed file, head sha | Positive | write tests |
 | API-PR-12 | `GET …/pulls/{n}` | Unknown number → 404 | Negative | write tests |
 | API-PR-13 | `PUT …/pulls/{n}/merge` | Squash merge → 200, PR merged, file on base | Positive | write tests |
-| API-PR-14 | `PUT …/pulls/{n}/merge` | Already merged → 405 | Negative | write tests |
+| API-PR-14 | `PUT …/pulls/{n}/merge` | Already merged → 405, or 200 with the same merge commit (no second merge) | Negative | write tests |
 | API-PR-15 | `PUT …/pulls/{n}/merge` | Outdated head sha → 409, not merged | Negative | write tests |
 | API-PR-16 | `PUT …/pulls/{n}/merge` | Invalid merge method → 422 | Negative | write tests |
 | API-PR-17 | `PUT …/pulls/{n}/merge` | Invalid token → 401, not merged | Negative, security | write tests |
@@ -590,7 +591,7 @@ The requirement text for FR-ISS-01 to FR-ISS-04 was not supplied, so scenarios a
 | 10 | Add a comment | FR-ISS-04 | API-TC-10, API-TC-10b (empty comment → 422) | UI-TC-10 |
 | 11 | Edit a comment with permission | FR-ISS-04 | API-TC-11, API-TC-11b (unknown comment → 404) | UI-TC-11 |
 | 12 | Close an issue | FR-ISS-03 | API-TC-12 | UI-TC-12 |
-| 13 | Reopen an issue | FR-ISS-03 | API-TC-13, API-TC-13b (invalid state → 422) | UI-TC-13 |
+| 13 | Reopen an issue | FR-ISS-03 | API-TC-13, API-TC-13b (invalid state → 422 or ignored; issue stays open) | UI-TC-13 |
 | 14 | Unauthorized updates are rejected | FR-ISS-03, FR-ISS-04 | API-TC-14 (no token / bad token → 401, nothing changed), API-TC-14a (service refuses non-test repositories) | UI-TC-14 (logged-out visitor has no edit controls) |
 | 15 | UI and API show the same state | FR-ISS-03 | API-TC-15 (PATCH, GET and state filters agree) | UI-TC-15 (API→UI and UI→API) |
 
@@ -849,17 +850,17 @@ Token usage of Claude Code (the AI assistant used to build this project) is trac
 
 <!-- AI-TOKEN-USAGE:START -->
 
-_Updated automatically after every Claude Code response · last update: 2026-12-15 07:35 UTC_
+_Updated automatically after every Claude Code response · last update: 2026-12-15 08:18 UTC_
 
 | Total tokens | Output tokens | Model requests | Sessions |
 |---:|---:|---:|---:|
-| **65,738,472** | 600,093 | 327 | 1 |
+| **67,730,540** | 610,207 | 346 | 1 |
 
 <details><summary>Per-session breakdown</summary>
 
 | # | Date | Session | Model | Requests | Input | Cache write | Cache read | Output | Total |
 |---:|---|---|---|---:|---:|---:|---:|---:|---:|
-| 1 | 2026-12-15 | `6477c0de` | claude-opus-5-5 | 327 | 694 | 1,284,357 | 63,853,328 | 600,093 | **65,738,472** |
+| 1 | 2026-12-15 | `6477c0de` | claude-opus-5-5, <synthetic> | 346 | 738 | 1,301,375 | 65,818,220 | 610,207 | **67,730,540** |
 
 </details>
 
