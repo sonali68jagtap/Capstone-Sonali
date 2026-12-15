@@ -1,0 +1,18 @@
+{
+  "_comment": "Data for the FR-ISS issue management suites (tests/api/issues.spec.ts, tests/ui/issues.spec.ts).",
+  "descriptions": {
+    "initial": "Steps to reproduce:\n1. Open the page\n2. Click the button\n\nExpected: it works.",
+    "updated": "Updated description written by Playwright automation."
+  },
+  "comments": {
+    "initial": "First comment written by Playwright automation.",
+    "edited": "Edited comment written by Playwright automation."
+  },
+  "defaultLabels": ["bug", "documentation"],
+  "label": { "color": "1d76db", "description": "Created by Playwright automation" },
+  "uiStateLabels": {
+    "_comment": "GitHub's issue header shows the workflow status, not only Open/Closed (seen live: Open, Backlog, In progress, Done, Not planned).",
+    "closed": ["Closed", "Done", "Not planned", "Duplicate"]
+  },
+  "invalidState": "archived"
+}

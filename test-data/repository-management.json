@@ -1,0 +1,12 @@
+{
+  "visibilities": ["Public", "Private"],
+  "forkSource": {
+    "fullName": "octocat/Spoon-Knife",
+    "note": "GitHub's official practice repository for forking"
+  },
+  "repoNotOwnedByTestAccount": "octocat/Hello-World",
+  "descriptions": {
+    "initial": "Created by Playwright UI automation",
+    "updated": "Description updated by Playwright UI automation"
+  }
+}

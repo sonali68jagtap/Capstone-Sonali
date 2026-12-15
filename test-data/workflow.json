@@ -1,0 +1,22 @@
+{
+  "_comment": "Data for the end-to-end workflow WF-E2E-01 (tests/e2e/github-workflow.spec.ts).",
+  "repository": {
+    "description": "WF-E2E-01 end-to-end workflow repository (Playwright automation). Safe to delete."
+  },
+  "feature": {
+    "branchLabel": "wf-feature",
+    "filePath": "docs/wf-e2e-01.md",
+    "content": "# WF-E2E-01\n\nFeature file written by the Playwright end-to-end workflow.\nIt reaches the default branch only through a reviewed pull request.\n",
+    "commitMessage": "WF-E2E-01: add feature documentation"
+  },
+  "pullRequest": {
+    "titlePrefix": "WF-E2E-01 Add feature documentation",
+    "body": "Adds docs/wf-e2e-01.md. Created by the Playwright end-to-end workflow.",
+    "approval": "Approved by the reviewer test account (WF-E2E-01)."
+  },
+  "issue": {
+    "titlePrefix": "WF-E2E-01 Follow-up",
+    "body": "Follow-up for the merged workflow pull request. Created by Playwright automation.",
+    "closeReason": "completed"
+  }
+}

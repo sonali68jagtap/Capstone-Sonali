@@ -1,0 +1,8 @@
+{
+  "publicRepositories": [
+    { "owner": "microsoft", "name": "playwright", "fullName": "microsoft/playwright" },
+    { "owner": "octocat", "name": "Hello-World", "fullName": "octocat/Hello-World" },
+    { "owner": "nodejs", "name": "node", "fullName": "nodejs/node" }
+  ],
+  "nonExistentRepository": { "owner": "octocat", "name": "pw-this-repo-does-not-exist-9x7q" }
+}

@@ -1,0 +1,9 @@
+{
+  "repositorySearches": [
+    { "id": "SRCH-01", "query": "playwright in:name", "expectedRepo": "microsoft/playwright" },
+    { "id": "SRCH-02", "query": "typescript in:name", "expectedRepo": "microsoft/TypeScript" },
+    { "id": "SRCH-03", "query": "vscode in:name", "expectedRepo": "microsoft/vscode" }
+  ],
+  "noResultsQuery": "zzqxv-no-such-repo-8f3k2j9",
+  "languageQuery": { "query": "language:typescript stars:>50000", "language": "TypeScript" }
+}

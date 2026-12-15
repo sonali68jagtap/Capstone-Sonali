@@ -1,0 +1,325 @@
+name: Playwright Tests
+
+# Pushes and pull requests run the SAFE suite: type check, lint, read-only API smoke tests and
+# eligible Chromium UI tests. Nothing is created or deleted on GitHub.
+# A manual run (Actions → Playwright Tests → Run workflow) can add more browsers,
+# the full API suite and – only when explicitly requested AND allowed by the
+# repository variable ALLOW_WRITE_TESTS=true – the write and end-to-end tests.
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      browsers:
+        description: UI test browsers
+        type: choice
+        options: [chromium, all]
+        default: chromium
+      run_write_tests:
+        description: Run write tests (create and delete temporary pw-autotest repositories). Also needs repository variable ALLOW_WRITE_TESTS=true.
+        type: boolean
+        default: false
+      run_e2e:
+        description: Run the end-to-end workflow WF-E2E-01 (needs write tests and a reviewer token)
+        type: boolean
+        default: false
+
+# Least privilege: the workflow only reads the repository. Artifacts need no extra permission.
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+env:
+  CI: 'true'
+  TEST_REPO_PREFIX: ${{ vars.TEST_REPO_PREFIX || 'pw-autotest' }}
+  GH_MFA_REQUIRED: ${{ vars.GH_MFA_REQUIRED || 'false' }}
+
+# Secrets are never set at job level: each one is given only to the steps that use
+# it (not to `npm ci`, whose install scripts run third-party code), and only when
+# the preflight job found its prerequisites. GitHub masks secret values in logs;
+# the reports are scrubbed before upload because Playwright traces record headers.
+jobs:
+  validate:
+    name: TypeScript, lint and RTM validation
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm run rtm:check
+
+  preflight:
+    name: Check test prerequisites
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      api_token: ${{ steps.capabilities.outputs.api_token }}
+      write_tests: ${{ steps.capabilities.outputs.write_tests }}
+      reviewer: ${{ steps.capabilities.outputs.reviewer }}
+      ui_login: ${{ steps.capabilities.outputs.ui_login }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: Decide which test groups may run (prints yes/no only)
+        id: capabilities
+        run: npm run ci:capabilities
+        env:
+          GH_TOKEN: ${{ secrets.TEST_GH_TOKEN }}
+          GH_REVIEWER_TOKEN: ${{ secrets.TEST_GH_REVIEWER_TOKEN }}
+          GH_USERNAME: ${{ secrets.TEST_GH_USERNAME }}
+          GH_PASSWORD: ${{ secrets.TEST_GH_PASSWORD }}
+          GH_TOTP_SECRET: ${{ secrets.TEST_GH_TOTP_SECRET }}
+          WRITE_TESTS_REQUESTED: ${{ github.event_name == 'workflow_dispatch' && inputs.run_write_tests && vars.ALLOW_WRITE_TESTS == 'true' }}
+
+  api-tests:
+    name: API tests
+    needs: [validate, preflight]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      BLOB_REPORT_NAME: api
+      ENABLE_WRITE_TESTS: ${{ needs.preflight.outputs.write_tests }}
+      # Pushes and pull requests: read-only @smoke tests. Manual runs: the whole API project
+      # (its write tests still skip unless write tests were enabled above).
+      API_SCRIPT: ${{ github.event_name == 'workflow_dispatch' && 'test:api' || 'test:api:smoke' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: Run API tests
+        timeout-minutes: 15
+        run: npm run "$API_SCRIPT"
+        env:
+          GH_TOKEN: ${{ needs.preflight.outputs.api_token == 'true' && secrets.TEST_GH_TOKEN || '' }}
+          GH_REVIEWER_TOKEN: ${{ needs.preflight.outputs.reviewer == 'true' && secrets.TEST_GH_REVIEWER_TOKEN || '' }}
+      - name: Remove credentials from reports
+        id: scrub
+        if: ${{ !cancelled() }}
+        timeout-minutes: 5
+        run: npm run ci:scrub-reports && npm run ci:check-reports
+        env:
+          GH_TOKEN: ${{ secrets.TEST_GH_TOKEN }}
+          GH_REVIEWER_TOKEN: ${{ secrets.TEST_GH_REVIEWER_TOKEN }}
+      - name: Upload results
+        if: ${{ !cancelled() && steps.scrub.outcome == 'success' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: results-api
+          path: |
+            playwright-report/
+            allure-results/
+            test-results/
+            blob-report/
+          retention-days: 14
+          if-no-files-found: ignore
+
+  ui-tests:
+    name: UI tests (${{ matrix.browser }})
+    needs: [validate, preflight]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: ${{ fromJSON(inputs.browsers == 'all' && '["chromium","firefox","webkit"]' || '["chromium"]') }}
+    env:
+      BLOB_REPORT_NAME: ui-${{ matrix.browser }}
+      BROWSER: ${{ matrix.browser }}
+      ENABLE_WRITE_TESTS: ${{ needs.preflight.outputs.write_tests }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      # The login setup project always runs on Chromium, so Chromium is installed for every browser.
+      - name: Install Playwright browsers
+        timeout-minutes: 10
+        run: npx playwright install --with-deps chromium "$BROWSER"
+      - name: Run UI tests
+        timeout-minutes: 25
+        run: npx playwright test --project="$BROWSER"
+        env:
+          GH_TOKEN: ${{ needs.preflight.outputs.api_token == 'true' && secrets.TEST_GH_TOKEN || '' }}
+          GH_REVIEWER_TOKEN: ${{ needs.preflight.outputs.reviewer == 'true' && secrets.TEST_GH_REVIEWER_TOKEN || '' }}
+          # Only handed over when a login can succeed (incl. the 2FA secret when GH_MFA_REQUIRED=true).
+          GH_USERNAME: ${{ needs.preflight.outputs.ui_login == 'true' && secrets.TEST_GH_USERNAME || '' }}
+          GH_PASSWORD: ${{ needs.preflight.outputs.ui_login == 'true' && secrets.TEST_GH_PASSWORD || '' }}
+          GH_TOTP_SECRET: ${{ needs.preflight.outputs.ui_login == 'true' && secrets.TEST_GH_TOTP_SECRET || '' }}
+      - name: Remove credentials and session cookies from reports
+        id: scrub
+        if: ${{ !cancelled() }}
+        timeout-minutes: 5
+        run: npm run ci:scrub-reports && npm run ci:check-reports
+        env:
+          GH_TOKEN: ${{ secrets.TEST_GH_TOKEN }}
+          GH_REVIEWER_TOKEN: ${{ secrets.TEST_GH_REVIEWER_TOKEN }}
+          GH_PASSWORD: ${{ secrets.TEST_GH_PASSWORD }}
+          GH_TOTP_SECRET: ${{ secrets.TEST_GH_TOTP_SECRET }}
+      - name: Delete the saved login session
+        if: ${{ always() }}
+        run: rm -rf playwright/.auth
+      - name: Upload results
+        if: ${{ !cancelled() && steps.scrub.outcome == 'success' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: results-ui-${{ matrix.browser }}
+          path: |
+            playwright-report/
+            allure-results/
+            test-results/
+            blob-report/
+          retention-days: 14
+          if-no-files-found: ignore
+
+  e2e-tests:
+    name: End-to-end workflow (WF-E2E-01)
+    needs: [validate, preflight]
+    # Destructive (creates and deletes a repository): manual runs only, and only when
+    # write tests are allowed and a separate reviewer account is configured.
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.run_e2e && needs.preflight.outputs.reviewer == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      BLOB_REPORT_NAME: e2e
+      ENABLE_WRITE_TESTS: ${{ needs.preflight.outputs.write_tests }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: Install Playwright browsers
+        timeout-minutes: 10
+        run: npx playwright install --with-deps chromium
+      - name: Run end-to-end workflow
+        timeout-minutes: 20
+        run: npm run test:e2e
+        env:
+          GH_TOKEN: ${{ secrets.TEST_GH_TOKEN }}
+          GH_REVIEWER_TOKEN: ${{ secrets.TEST_GH_REVIEWER_TOKEN }}
+      - name: Remove credentials from reports
+        id: scrub
+        if: ${{ !cancelled() }}
+        timeout-minutes: 5
+        run: npm run ci:scrub-reports && npm run ci:check-reports
+        env:
+          GH_TOKEN: ${{ secrets.TEST_GH_TOKEN }}
+          GH_REVIEWER_TOKEN: ${{ secrets.TEST_GH_REVIEWER_TOKEN }}
+      - name: Upload results
+        if: ${{ !cancelled() && steps.scrub.outcome == 'success' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: results-e2e
+          path: |
+            playwright-report/
+            allure-results/
+            test-results/
+            blob-report/
+          retention-days: 14
+          if-no-files-found: ignore
+
+  cleanup:
+    name: Sweep stale test repositories
+    needs: [preflight, api-tests, ui-tests, e2e-tests]
+    # Only after runs that were allowed to create repositories. Deletes nothing but
+    # prefixed repositories of the test account older than 60 minutes.
+    if: ${{ always() && needs.preflight.outputs.write_tests == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: Delete leftover pw-autotest repositories
+        run: npm run cleanup:repos -- --confirm --older-than-minutes=60
+        env:
+          GH_TOKEN: ${{ secrets.TEST_GH_TOKEN }}
+
+  reports:
+    name: Combined HTML and Allure reports
+    needs: [api-tests, ui-tests, e2e-tests]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: results-*
+          path: all-results
+      - name: Merge Playwright blob reports into one HTML report
+        run: |
+          mkdir -p all-blob-reports allure-results
+          find all-results -path '*/blob-report/*.zip' -exec cp {} all-blob-reports/ \;
+          if compgen -G 'all-blob-reports/*.zip' > /dev/null; then npm run report:merge; else echo 'No blob reports to merge.'; fi
+      - name: Build the Allure report
+        run: |
+          find all-results -path '*allure-results/*' -type f -exec cp {} allure-results/ \;
+          if [ -n "$(ls -A allure-results)" ]; then npm run allure:generate; else echo 'No Allure results.'; fi
+      - name: Check the reports contain no credentials
+        id: check
+        run: npm run ci:check-reports
+        env:
+          GH_TOKEN: ${{ secrets.TEST_GH_TOKEN }}
+          GH_REVIEWER_TOKEN: ${{ secrets.TEST_GH_REVIEWER_TOKEN }}
+          GH_PASSWORD: ${{ secrets.TEST_GH_PASSWORD }}
+          GH_TOTP_SECRET: ${{ secrets.TEST_GH_TOTP_SECRET }}
+      - name: Upload the HTML report
+        if: ${{ steps.check.outcome == 'success' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-html-report
+          path: playwright-report/
+          retention-days: 14
+          if-no-files-found: ignore
+      - name: Upload the Allure report
+        if: ${{ steps.check.outcome == 'success' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: allure-report
+          path: allure-report/
+          retention-days: 14
+          if-no-files-found: ignore

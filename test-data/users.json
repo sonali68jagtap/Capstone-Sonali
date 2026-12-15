@@ -1,0 +1,6 @@
+{
+  "validUsers": [
+    { "username": "octocat", "type": "User" },
+    { "username": "github", "type": "Organization" }
+  ]
+}

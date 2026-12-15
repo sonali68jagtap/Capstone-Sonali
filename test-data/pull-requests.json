@@ -1,0 +1,16 @@
+{
+  "_comment": "Data for the FR-PR pull request suites (tests/api/pull-requests.spec.ts, tests/ui/pull-requests.spec.ts).",
+  "commitMessage": "Add feature file (Playwright automation)",
+  "prBody": "Adds one file. Created by Playwright automation; safe to close.",
+  "seededFileLines": 3,
+  "comments": {
+    "conversation": "Conversation comment written by Playwright automation.",
+    "line": "Line comment written by Playwright automation."
+  },
+  "reviews": {
+    "comment": "Looks fine so far (comment-only review by the author).",
+    "approve": "Approved by the reviewer test account.",
+    "changes": "Please change this (reviewer test account)."
+  },
+  "uiStates": { "open": "Open", "closed": "Closed", "merged": "Merged" }
+}

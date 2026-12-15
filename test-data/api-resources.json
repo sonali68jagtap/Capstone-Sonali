@@ -1,0 +1,22 @@
+{
+  "publicFile": {
+    "owner": "octocat",
+    "repo": "Hello-World",
+    "path": "README",
+    "text": "Hello World!\n",
+    "branchHeadSha": "7fd1a60b01f91b314f59955a4e4d4e80d8edf11d"
+  },
+  "publicRepoWithManyBranches": {
+    "owner": "microsoft",
+    "repo": "playwright"
+  },
+  "publicRepoWithManyIssues": {
+    "owner": "octocat",
+    "repo": "Hello-World"
+  },
+  "publicRepoWithPulls": {
+    "owner": "microsoft",
+    "repo": "playwright"
+  },
+  "nonExistentNumber": 999999999
+}

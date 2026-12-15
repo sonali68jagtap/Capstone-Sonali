@@ -1,0 +1,28 @@
+# Dependencies
+node_modules/
+
+# Secrets – never commit these
+.env
+.env.*
+!.env.example
+
+# Playwright output
+playwright-report/
+test-results/
+blob-report/
+all-blob-reports/
+playwright/.auth/
+playwright/.cache/
+
+# Allure output
+allure-results/
+allure-report/
+
+# Logs and OS files
+logs/
+*.log
+.DS_Store
+
+# Local assistant state and conversation exports
+.claude/
+cluade_chat_histroy
